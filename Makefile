@@ -16,7 +16,7 @@ WITH_VENV := $(if $(wildcard .venv/bin/cocotb-config),PATH="$(abspath .venv/bin)
 
 RTL := rtl/rv32i_core.sv rtl/uart_tx.sv rtl/spi_tx.sv rtl/soc_top.sv
 
-.PHONY: help all setup core firmware sim mutants lint bitstream program flash check diagrams clean
+.PHONY: help all setup core firmware muldiv sim mutants lint bitstream program flash check diagrams clean
 
 help:
 	@echo "Tang Nano 20K RV32I SoC"
@@ -24,18 +24,19 @@ help:
 	@echo "  make setup       create .venv and install the Python tools"
 	@echo "  make core        re-import the core from $(CORE)"
 	@echo "  make firmware    build firmware/firmware.hex"
+	@echo "  make muldiv      test the software multiply / divide on the PC"
 	@echo "  make sim         run the cocotb simulation"
-	@echo "  make mutants     check that the simulation test catches 6 broken designs"
+	@echo "  make mutants     check that the simulation test catches 11 broken designs"
 	@echo "  make lint        Verilator lint of the RTL"
 	@echo "  make bitstream   synthesis, place and route, $(BITFILE)"
 	@echo "  make program     load the bitstream into the FPGA (SRAM, lost at power-off)"
 	@echo "  make flash       write the bitstream to the on-board flash"
 	@echo "  make check       read the UART and compare with the expected text (PORT=$(PORT))"
 	@echo "  make diagrams    redraw docs/images/*.svg"
-	@echo "  make all         firmware + lint + sim"
+	@echo "  make all         firmware + muldiv + lint + sim"
 	@echo "  make clean       remove build outputs"
 
-all: firmware lint sim
+all: firmware muldiv lint sim
 
 setup:
 	python3 -m venv .venv
@@ -46,6 +47,10 @@ core:
 
 firmware:
 	$(MAKE) -C firmware
+
+# firmware/muldiv.c compiled for the PC and compared with Python
+muldiv:
+	python3 tools/test_muldiv.py
 
 sim: firmware
 	$(WITH_VENV) $(MAKE) -C sim

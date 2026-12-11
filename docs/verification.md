@@ -56,37 +56,39 @@ about 2.5 million cycles).
 
 ## Does the test catch bugs?
 
-`make mutants` (`scripts/check_mutants.sh`) copies the project to a temporary directory ten times,
+`make mutants` (`scripts/check_mutants.sh`) copies the project to a temporary directory eleven times,
 breaks each copy in a different way, runs the simulation, and checks that it fails with the expected
 message. The cases run in parallel (`JOBS=n` sets how many); the project itself is not changed.
 
 | Broken design | Change | Test fails with |
 |---|---|---|
 | wrong text | firmware counts to 6 instead of 7 | `missing line: 'CNT 7'` |
-| bus never ready | `dmem_ready` stuck at 0 | `no start bit, core or firmware is stuck` |
+| bus never ready | `dmem_ready` stuck at 0 | `no start bit, core or firmware is stuck (received so far: '')` |
 | wrong baud rate | UART `DIV` 117 instead of 234 | `no stop bit (framing error)` |
-| no wait state | `imem_ready` without the wait cycle | `no start bit, core or firmware is stuck` |
+| no wait state | `imem_ready` without the wait cycle | `no start bit, core or firmware is stuck (received so far: '')` |
 | LED polarity | LEDs not inverted | `led_n = 11` |
 | store sent twice | store in both cycles of the handshake | `142 UART writes for 71 characters` |
 | SPI bit order | SPI sends LSB first | `init sequence [...]` |
 | screen RS stuck | RS (data / command) always 0 | `init sequence [...]` |
 | short reset delay | firmware waits 1 ms after the screen reset instead of 120 | `only 6 ms from reset to SWRESET (need 120)` |
 | wrong pixel order | font columns scaled wrongly in the driver | `screen differs from the expected picture in 880 pixels` |
+| wrong divide | long division in `muldiv.c` subtracts one step too late | `no start bit [...] (received so far: 'MATH FAIL\r\n')` |
 
 ```
 $ make mutants
 wrong text         ok, failed with: ["missing line: 'CNT 7'"]
-bus never ready    ok, failed with: no start bit, core or firmware is stuck
+bus never ready    ok, failed with: no start bit, core or firmware is stuck (received so far: '')
 wrong baud rate    ok, failed with: no stop bit (framing error)
-no wait state      ok, failed with: no start bit, core or firmware is stuck
+no wait state      ok, failed with: no start bit, core or firmware is stuck (received so far: '')
 LED polarity       ok, failed with: led_n = 11
 store sent twice   ok, failed with: 142 UART writes for 71 characters
 SPI bit order      ok, failed with: ["init sequence [('0x80', []), ('0x80', []), ('0x0', [128]), ...
 screen RS stuck    ok, failed with: ["init sequence [('SWRESET', []), ('SLPOUT', []), ('COLMOD', []), ...
 short reset delay  ok, failed with: ['only 6 ms from reset to SWRESET (need 120)']
 wrong pixel order  ok, failed with: screen differs from the expected picture in 880 pixels, first at (16, 8)
+wrong divide       ok, failed with: no start bit, core or firmware is stuck (received so far: 'MATH FAIL\r\n')
 
-All 10 broken designs were caught.
+All 11 broken designs were caught.
 ```
 
 The "short reset delay" case reports 6 ticks, not 1: in simulation a tick is only 1 µs
@@ -95,6 +97,18 @@ ticks.
 
 The script itself reports an error if a change does not apply, if a broken design passes, or if it
 fails for a different reason than expected.
+
+## Software multiply and divide
+
+```sh
+make muldiv
+```
+
+compiles `firmware/muldiv.c` for the PC (host gcc, shared library), calls the five functions through
+ctypes and compares them with Python on edge values (0, 1, -1, `INT_MIN`, `INT_MAX`, ...) and
+200 000 random pairs, using the RISC-V M extension results for division by zero and overflow. On
+the core, the boot check in `main.c` runs a few of the same operations; a wrong result stops the
+firmware before `BOOT OK`, which the "wrong divide" case above checks.
 
 ## The core
 

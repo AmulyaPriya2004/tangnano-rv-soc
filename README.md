@@ -17,11 +17,12 @@ draws it on the screen, and the simulation checks both, down to every pixel of t
 - **Memory:** 8 KB dual-port block RAM (fetch and data port), loaded from the firmware at configuration
 - **Peripherals:** UART TX (115200 baud, 8N1) to the board's USB-serial bridge, SPI port for a
   160x128 ST7735S screen, millisecond timer, 2 LEDs
-- **Firmware:** bare-metal C with a small ST7735S driver and a 5x7 font
+- **Firmware:** bare-metal C with a small ST7735S driver, a 5x7 font and software multiply / divide
+  (the core has no M extension)
 - **Bus adapter:** the core's request / ready handshake on synchronous block RAM, one wait state per access
 - **Verification:** cocotb test that decodes the UART and SPI pins, with a model of the screen that
   checks the init sequence, the reset delays and the final picture pixel by pixel; a second check
-  makes sure the test catches 10 deliberately broken designs
+  makes sure the test catches 11 deliberately broken designs
 - **Open-source FPGA flow:** Yosys, nextpnr-himbaechel and gowin_pack; one `make` target per step
 - **CI:** firmware, lint, simulation, broken-design check and bitstream on every push
 
@@ -34,8 +35,8 @@ draws it on the screen, and the simulation checks both, down to every pixel of t
 | LUT4 | 6230 / 20736 (30 %) |
 | Flip-flops | 1735 / 15552 (11 %) |
 | Block RAM | 8 / 46 (17 %) |
-| Firmware size | 1777 bytes |
-| Simulation | PASS, 10 / 10 broken designs caught |
+| Firmware size | 2565 bytes of 8 KB |
+| Simulation | PASS, 11 / 11 broken designs caught |
 | Lint | `verilator --lint-only -Wall` clean |
 
 ## Quick start
@@ -68,6 +69,80 @@ Screen, as the simulation decodes it from the SPI pins (`sim/screen.png`, shown 
 
 ![Simulated screen](docs/images/screen_sim.png)
 
+## What the core can run
+
+The core implements the **RV32I base instruction set**, 37 instructions:
+
+| Group | Instructions |
+|---|---|
+| arithmetic and logic | `add sub and or xor sll srl sra slt sltu` and the immediate forms `addi andi ori xori slli srli srai slti sltiu` |
+| constants and addresses | `lui auipc` |
+| memory | `lb lh lw lbu lhu sb sh sw` |
+| branches and jumps | `beq bne blt bge bltu bgeu jal jalr` |
+
+Not supported, and what that means for a C program:
+
+| Missing | Effect | What the firmware does |
+|---|---|---|
+| M extension (`mul`, `div`, `rem`) | the core decodes only the opcode, so a `mul` instruction would run as `add` | built with `-march=rv32i`, GCC calls `firmware/muldiv.c` for `*`, `/`, `%` (32-bit) |
+| C extension (16-bit instructions) | not decoded | `-march=rv32i` |
+| `fence`, `ecall`, `ebreak`, CSRs | run as `nop` | not used |
+| interrupts, exceptions | none | peripherals are polled |
+| C library | `-nostdlib`: no `printf`, `malloc` | small helpers such as `uart_puts` |
+
+## Running your own C program
+
+1. Write the program in `firmware/main.c` (or add `.c` files to `SRC` in `firmware/Makefile`). The
+   registers are in `firmware/soc.h`, the screen functions in `firmware/lcd.h`:
+
+   ```c
+   #include <stdint.h>
+   #include "soc.h"
+   #include "lcd.h"
+
+   static void uart_puts(const char *s) {
+       while (*s) {
+           while (UART_STATUS & 1u) { }    /* wait while the UART is busy */
+           UART_TX = (uint8_t)*s++;
+       }
+   }
+
+   int main(void) {
+       lcd_init();
+       lcd_fill(BLACK);
+       lcd_backlight(1);
+       lcd_text(8, 8, "HELLO", GREEN, BLACK);   /* font: space, 0-9, A-Z */
+       uart_puts("HELLO\r\n");
+       for (;;) {
+           GPIO_OUT ^= 3;                  /* blink both LEDs */
+           delay_ms(500);
+       }
+   }
+   ```
+
+2. Build and run it:
+
+   ```sh
+   make firmware      # compile; prints the size (code + data + stack must fit in 8 KB)
+   make bitstream     # put the program into the FPGA image
+   make program       # load it (make flash to keep it after power-off)
+   ```
+
+   The UART output can be read with any terminal at 115200 baud, e.g. `screen /dev/ttyUSB1 115200`.
+
+3. `make sim` and `make check` compare with the output of the original program. For a new program,
+   change the expected lines in `host/expect.py` and the expected screen in `SCREEN` in
+   `sim/test_soc.py`; until then those checks fail, as they should.
+
+**Why the bitstream is rebuilt for every program.** There is no boot loader and no flash reader in
+the SoC: the program lives in the block RAM, and the block RAM's start content is part of the
+bitstream (`$readmemh` in `soc_top.sv`, turned into block RAM initial values by Yosys). When the
+FPGA is configured the RAM already holds the program and the core starts at address 0. A new
+program therefore means a new bitstream. `make bitstream` runs the whole flow (synthesis, place and
+route, packing), about 4 minutes.
+
+More in [docs/firmware.md](docs/firmware.md).
+
 ## Make targets
 
 | Command | What it does |
@@ -75,7 +150,8 @@ Screen, as the simulation decodes it from the SPI pins (`sim/screen.png`, shown 
 | `make setup` | create `.venv` and install the Python tools |
 | `make firmware` | build `firmware/firmware.hex` |
 | `make sim` | cocotb simulation of the whole SoC |
-| `make mutants` | check that the simulation test fails on 10 broken designs |
+| `make muldiv` | test the software multiply / divide on the PC (200 000 value pairs) |
+| `make mutants` | check that the simulation test fails on 11 broken designs |
 | `make lint` | Verilator lint |
 | `make bitstream` | synthesis, place and route, bitstream (`impl/soc_top.fs`) |
 | `make program` | load the bitstream into the FPGA (SRAM) |
@@ -112,12 +188,12 @@ Screen, as the simulation decodes it from the SPI pins (`sim/screen.png`, shown 
 
 ```
 rtl/            soc_top.sv, uart_tx.sv, spi_tx.sv, rv32i_core.sv (the core, generated by tools/import_core.sh)
-firmware/       start.S, main.c, lcd.c (screen driver), font.c, soc.h (registers), link.ld, Makefile
+firmware/       start.S, main.c, lcd.c (screen driver), font.c, muldiv.c (multiply / divide), soc.h, link.ld
 sim/            cocotb test, st7735_model.py (screen model), Makefile (Icarus Verilog)
 host/           expect.py (expected output), check_uart.py (hardware check)
 constraints/    tangnano20k.cst (pins)
 scripts/        build_oss.sh (open-source flow), build_gowin.tcl (Gowin IDE), check_mutants.sh
-tools/          import_core.sh, bin2hex.py
+tools/          import_core.sh, bin2hex.py, test_muldiv.py
 docs/           documentation, diagrams/ draws images/*.svg
 ```
 

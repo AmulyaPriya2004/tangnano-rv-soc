@@ -39,11 +39,12 @@ def cycles(n):
     return Timer(n * CLK_NS, **{_unit_arg(Timer): "ns"})
 
 
-async def read_byte(dut):
-    """Receive one 8N1 byte on uart_tx, sampling in the middle of each bit."""
+async def read_byte(dut, text=""):
+    """Receive one 8N1 byte on uart_tx, sampling in the middle of each bit.
+    text is what was received so far, only for the error message."""
     timeout = cycles(IDLE_LIMIT)
     if await First(FallingEdge(dut.uart_tx), timeout) is timeout:
-        assert False, "no start bit, core or firmware is stuck"
+        assert False, f"no start bit, core or firmware is stuck (received so far: {text!r})"
 
     await cycles(DIV // 2)
     assert int(dut.uart_tx.value) == 0, "start bit too short"
@@ -138,7 +139,7 @@ async def firmware_prints_expected_text(dut):
     max_len = sum(len(s) + 2 for s in EXPECTED) + 16
     text = ""
     while len(text) < max_len and not text.endswith("DONE\r\n"):
-        text += chr(await read_byte(dut))
+        text += chr(await read_byte(dut, text))
 
     dut._log.info(repr(text))
     errs = check(text)

@@ -21,6 +21,7 @@ cases=(
   "screen RS stuck|rtl/soc_top.sv|s/assign lcd_dc    =  lcd_ctrl\[1\];/assign lcd_dc    =  1'b0;/|init sequence"
   "short reset delay|firmware/lcd.c|s/delay_ms(120);                   \/\* reset/delay_ms(1);   \/\* reset/|from reset to SWRESET"
   "wrong pixel order|firmware/lcd.c|s/int gc = col >> 1;/int gc = col >> 2;/|screen differs"
+  "wrong divide|firmware/muldiv.c|s/if (r >= d)/if (r > d)/|received so far: 'MATH FAIL"
 )
 
 # Each case runs in its own copy, so they can run in parallel.

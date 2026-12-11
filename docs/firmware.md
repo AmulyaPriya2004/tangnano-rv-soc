@@ -12,6 +12,7 @@ after reset.
 | `firmware/soc.h` | register addresses and `delay_ms()` |
 | `firmware/lcd.c`, `lcd.h` | ST7735S screen driver: init, fill, 2x text |
 | `firmware/font.c`, `font.h` | 5x7 font: space, 0-9, A-Z |
+| `firmware/muldiv.c` | software multiply and divide, called by GCC for `*`, `/`, `%` |
 | `firmware/link.ld` | everything (code, read-only data, data, bss) in the 8 KB RAM at 0x0000_0000 |
 | `firmware/Makefile` | build: `.elf` -> `.bin` -> `firmware.hex` |
 | `tools/bin2hex.py` | binary to one 32-bit word per line, padded to 2048 words |
@@ -24,7 +25,7 @@ make -C firmware firmware.lst # disassembly, useful to check the code
 ```
 
 The Makefile compiles with `-march=rv32i -mabi=ilp32 -Os -ffreestanding -nostdlib -mno-relax`.
-The size is printed after each build (the program is 1777 bytes, about 22 % of the RAM).
+The size is printed after each build (the program is 2565 bytes, about 31 % of the RAM).
 
 ## Using the peripherals from C
 
@@ -79,13 +80,32 @@ lcd_text(8, 8, "HELLO", GREEN, BLACK);       /* x, y of the top-left corner, 12 
 
 | Limit | Why | What to do |
 |---|---|---|
-| no `*`, `/`, `%` on variables | the core is RV32I without the M extension, and no libgcc is linked | write shifts and adds, or link libgcc (`-lgcc`) for software multiply / divide |
+| 64-bit `*`, `/`, `%` (`long long`) | the core has no M extension; `muldiv.c` covers 32-bit only | stay with 32-bit values, or add `__muldi3` and friends |
 | no `printf`, `malloc`, ... | no C library (`-nostdlib`) | write small helpers, like `uart_puts` in `main.c` |
 | `delay_ms()` needs the timer to run | it reads `TIMER_MS` | nothing to do; in simulation one tick is 1 µs instead of 1 ms (see verification) |
 | no compressed instructions | the core does not support the C extension | keep `-march=rv32i` |
 | code + data + stack = 8 KB | RAM size | check the `size` output; the stack grows down from 0x2000 |
 | `.bss` is not cleared by `start.S` | the RAM starts as zero from the padded hex file, which is enough for one run after configuration | clear `.bss` in `start.S` if the program can restart without reconfiguration |
 | `fence`, `ecall`, `ebreak`, CSR instructions do nothing | the core decodes them as `nop` | do not rely on them |
+
+## Multiply and divide
+
+The core has no M extension. With `-march=rv32i` GCC never emits `mul` or `div`; for `*`, `/` and
+`%` on variables it calls `__mulsi3`, `__divsi3`, `__modsi3`, `__udivsi3` and `__umodsi3`.
+Normally they come from libgcc; this firmware links no library, so `firmware/muldiv.c` provides
+them (shift-and-add multiply, one-bit-per-step long division). A 32-bit multiply takes up to 32
+loop steps and a division 32 steps, so they are slow compared with hardware, but correct.
+
+Where C leaves the result undefined, they return what the M extension would: `x / 0` is -1
+(`0xffffffff`), `x % 0` is `x`, `INT_MIN / -1` is `INT_MIN`, `INT_MIN % -1` is 0.
+
+Checked in two ways:
+
+- `make muldiv` compiles `muldiv.c` for the PC and compares all five functions with Python on
+  edge values and 200 000 random pairs.
+- `main.c` checks a few known results at boot, on the core itself. If one is wrong it prints
+  `MATH FAIL` and stops, so the simulation (and `make check` on the board) fails. The "wrong
+  divide" case in `make mutants` confirms this.
 
 ## Changing the program
 
@@ -94,7 +114,7 @@ lcd_text(8, 8, "HELLO", GREEN, BLACK);       /* x, y of the top-left corner, 12 
    If the screen changes, update `SCREEN` in `sim/test_soc.py`.
 3. `make sim` to test in simulation.
 4. `make bitstream` and `make program` to run it on the board (the program is stored in the
-   bitstream, so the bitstream must be rebuilt).
+   bitstream, so the bitstream must be rebuilt; see below).
 
 ## How the program gets into the FPGA
 

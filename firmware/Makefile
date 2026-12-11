@@ -7,7 +7,7 @@ LDFLAGS = -T link.ld -nostdlib -Wl,--no-warn-rwx-segments
 
 all: firmware.hex
 
-SRC     = start.S main.c lcd.c font.c
+SRC     = start.S main.c lcd.c font.c muldiv.c
 
 firmware.elf: $(SRC) soc.h lcd.h font.h link.ld
 	$(CC) $(CFLAGS) $(LDFLAGS) $(SRC) -o $@
