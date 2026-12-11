@@ -4,13 +4,15 @@
 
 The same firmware and the same expected text are used in simulation and on the board.
 `host/expect.py` holds the expected lines; both `sim/test_soc.py` and `host/check_uart.py` call its
-`check()` function, which checks that every line is there and in the right order.
+`check()` function, which checks that every line is there and in the right order. The screen is
+checked in simulation with a model of the ST7735S (`sim/st7735_model.py`) that is fed from the SPI
+pins.
 
 ## Checks
 
 | Check | Command | What it shows |
 |---|---|---|
-| Simulation | `make sim` | the firmware runs on the core and prints the expected text |
+| Simulation | `make sim` | the firmware runs on the core, prints the expected text and draws the expected screen |
 | Broken designs | `make mutants` | the simulation test fails when the design is wrong |
 | Lint | `make lint` | `verilator --lint-only -Wall` is clean |
 | Synthesis, place and route | `make bitstream` | the design fits and meets timing at 27 MHz |
@@ -20,28 +22,43 @@ The same firmware and the same expected text are used in simulation and on the b
 ## The simulation test
 
 `sim/test_soc.py` (cocotb, Icarus Verilog) simulates all of `soc_top`: core, RAM with the real
-`firmware.hex`, UART and GPIO. It has no access to the core's internals; it watches the pins like
-the PC does on the board.
+`firmware.hex`, UART, GPIO, SPI port and timer. It watches the pins like the PC and the screen do on
+the board; the only internal signals it reads are `uart_go` (step 4) and the timer value, to
+timestamp screen commands.
 
 1. A 27 MHz clock is started. The power-on reset comes from the design itself.
 2. `read_byte()` receives UART frames from the `uart_tx` pin: it waits for the start bit, samples
    each data bit in the middle of its bit period, and checks the stop bit. It fails if no start bit
-   comes within 200,000 cycles (core or firmware stuck), or if a frame is broken.
+   comes within 5 million cycles (core or firmware stuck), or if a frame is broken.
 3. The received text is compared with `host/expect.py`.
 4. A monitor counts the cycles where the SoC starts a UART frame (`uart_go`). The count must equal
    the number of received characters.
-5. At the end, `led_n` must be `111000`: the last count is 7 and the LEDs are active low.
+5. `led_n` must be `00`: the last count is 7, the LEDs show bits 1:0 and are active low.
+6. A second monitor decodes the SPI pins (SCLK rising edge, MSB first, RS sampled with the last bit)
+   into bytes for the screen model. Any SCLK pulse with CS high, or a byte while the screen is in
+   reset, is an error.
+7. The model checks the init sequence: `SWRESET`, `SLPOUT`, `COLMOD 0x05`, `MADCTL 0x00`, `DISPON`,
+   with at least 120 ms from the end of the reset pulse to `SWRESET`, from `SWRESET` to `SLPOUT`, and
+   after `SLPOUT`.
+8. The model keeps a 128 x 160 frame buffer (column / row windows, `RAMWR` pixel data). At the end
+   every pixel must have been written, the backlight must be on, and the picture must equal the
+   expected one pixel for pixel. The expected picture is drawn by the test itself from the same font
+   table (`firmware/font.c`) and the layout in `SCREEN`. The decoded picture is saved as
+   `sim/screen.png` (and `sim/screen_expected.png` if they differ).
 
 Step 4 matters because `uart_tx` ignores `valid` while it is busy: if a store reached the UART twice,
 the second write would be dropped and the text on the pin would still be right.
 
-Run time is about 4 seconds (6.2 ms of simulated time).
+The firmware waits 120 ms several times for the screen. To keep the simulation short, the sim
+Makefile sets the timer's `MS_DIV` to 27 instead of 27000 (one tick = 1 µs); the firmware and all
+other hardware are the same as on the board. Run time is about one minute (94 ms of simulated time,
+about 2.5 million cycles).
 
 ## Does the test catch bugs?
 
-`make mutants` (`scripts/check_mutants.sh`) copies the project to a temporary directory six times,
+`make mutants` (`scripts/check_mutants.sh`) copies the project to a temporary directory ten times,
 breaks each copy in a different way, runs the simulation, and checks that it fails with the expected
-message. The project itself is not changed.
+message. The cases run in parallel (`JOBS=n` sets how many); the project itself is not changed.
 
 | Broken design | Change | Test fails with |
 |---|---|---|
@@ -49,8 +66,12 @@ message. The project itself is not changed.
 | bus never ready | `dmem_ready` stuck at 0 | `no start bit, core or firmware is stuck` |
 | wrong baud rate | UART `DIV` 117 instead of 234 | `no stop bit (framing error)` |
 | no wait state | `imem_ready` without the wait cycle | `no start bit, core or firmware is stuck` |
-| LED polarity | LEDs not inverted | `led_n = 000111` |
+| LED polarity | LEDs not inverted | `led_n = 11` |
 | store sent twice | store in both cycles of the handshake | `142 UART writes for 71 characters` |
+| SPI bit order | SPI sends LSB first | `init sequence [...]` |
+| screen RS stuck | RS (data / command) always 0 | `init sequence [...]` |
+| short reset delay | firmware waits 1 ms after the screen reset instead of 120 | `only 6 ms from reset to SWRESET (need 120)` |
+| wrong pixel order | font columns scaled wrongly in the driver | `screen differs from the expected picture in 880 pixels` |
 
 ```
 $ make mutants
@@ -58,11 +79,19 @@ wrong text         ok, failed with: ["missing line: 'CNT 7'"]
 bus never ready    ok, failed with: no start bit, core or firmware is stuck
 wrong baud rate    ok, failed with: no stop bit (framing error)
 no wait state      ok, failed with: no start bit, core or firmware is stuck
-LED polarity       ok, failed with: led_n = 000111
+LED polarity       ok, failed with: led_n = 11
 store sent twice   ok, failed with: 142 UART writes for 71 characters
+SPI bit order      ok, failed with: ["init sequence [('0x80', []), ('0x80', []), ('0x0', [128]), ...
+screen RS stuck    ok, failed with: ["init sequence [('SWRESET', []), ('SLPOUT', []), ('COLMOD', []), ...
+short reset delay  ok, failed with: ['only 6 ms from reset to SWRESET (need 120)']
+wrong pixel order  ok, failed with: screen differs from the expected picture in 880 pixels, first at (16, 8)
 
-All 6 broken designs were caught.
+All 10 broken designs were caught.
 ```
+
+The "short reset delay" case reports 6 ticks, not 1: in simulation a tick is only 1 µs
+(`MS_DIV = 27`), so the instructions between the delay and the end of the `SWRESET` byte add a few
+ticks.
 
 The script itself reports an error if a change does not apply, if a broken design passes, or if it
 fails for a different reason than expected.
@@ -95,6 +124,7 @@ to `impl/` (`synth_stat.txt`, `pnr.log`).
 ## Adding a test
 
 1. Change the firmware in `firmware/main.c`.
-2. Change the expected lines in `host/expect.py`: simulation and hardware check both follow.
+2. Change the expected lines in `host/expect.py`: simulation and hardware check both follow. If the
+   screen layout changes, update `SCREEN` in `sim/test_soc.py`.
 3. `make sim`, then `make mutants` (the "wrong text" case expects a line `CNT 7`; update it if you
    change the text).

@@ -1,20 +1,28 @@
-// VERIFY every pin against the Sipeed Tang Nano 20K schematic before synthesis.
-// Not checked against the schematic. Cross-check so far:
+// VERIFY every pin against the Sipeed Tang Nano 20K schematic and your screen wiring.
+// Not checked against the schematic.
 //   clk27 = 4 and uart_tx = 69 match synth/tangnano.cst in lnf-2026-core.
-//   led_n = 15..20 is still from memory (lnf-2026-core does not use the LEDs).
+//   Screen pins (17-20, 30, 31) are the ones lnf-2026-core uses for the same 160x128 screen.
+//   led_n = 15, 16 is from memory. Pins 17-20 go to the screen, so only two LEDs are driven.
 IO_LOC "clk27" 4;
 IO_PORT "clk27" IO_TYPE=LVCMOS33;
 IO_LOC "uart_tx" 69;
 IO_PORT "uart_tx" IO_TYPE=LVCMOS33;
+
 IO_LOC "led_n[0]" 15;
 IO_LOC "led_n[1]" 16;
-IO_LOC "led_n[2]" 17;
-IO_LOC "led_n[3]" 18;
-IO_LOC "led_n[4]" 19;
-IO_LOC "led_n[5]" 20;
 IO_PORT "led_n[0]" IO_TYPE=LVCMOS33;
 IO_PORT "led_n[1]" IO_TYPE=LVCMOS33;
-IO_PORT "led_n[2]" IO_TYPE=LVCMOS33;
-IO_PORT "led_n[3]" IO_TYPE=LVCMOS33;
-IO_PORT "led_n[4]" IO_TYPE=LVCMOS33;
-IO_PORT "led_n[5]" IO_TYPE=LVCMOS33;
+
+// ST7735S screen (SPI)
+IO_LOC "lcd_dc" 17;
+IO_PORT "lcd_dc" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC "lcd_sclk" 18;
+IO_PORT "lcd_sclk" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC "lcd_mosi" 19;
+IO_PORT "lcd_mosi" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC "lcd_rst_n" 20;
+IO_PORT "lcd_rst_n" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC "lcd_bl" 30;
+IO_PORT "lcd_bl" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;
+IO_LOC "lcd_cs_n" 31;
+IO_PORT "lcd_cs_n" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8;

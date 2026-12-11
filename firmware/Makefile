@@ -2,12 +2,15 @@
 CROSS  ?= $(if $(shell command -v riscv32-unknown-elf-gcc),riscv32-unknown-elf-,riscv64-unknown-elf-)
 CC      = $(CROSS)gcc
 CFLAGS  = -march=rv32i -mabi=ilp32 -Os -ffreestanding -nostdlib -Wall -mno-relax
-LDFLAGS = -T link.ld -nostdlib
+# code and data share the one RAM region, so the RWX segment warning is expected
+LDFLAGS = -T link.ld -nostdlib -Wl,--no-warn-rwx-segments
 
 all: firmware.hex
 
-firmware.elf: start.S main.c link.ld
-	$(CC) $(CFLAGS) $(LDFLAGS) start.S main.c -o $@
+SRC     = start.S main.c lcd.c font.c
+
+firmware.elf: $(SRC) soc.h lcd.h font.h link.ld
+	$(CC) $(CFLAGS) $(LDFLAGS) $(SRC) -o $@
 
 firmware.bin: firmware.elf
 	$(CROSS)objcopy -O binary $< $@

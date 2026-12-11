@@ -30,7 +30,7 @@ cp firmware/firmware.hex .              # $readmemh("firmware.hex") is relative 
 export TMPDIR="$PWD/$OUT/tmp"           # the YoWASP tools can only write inside this tree
 
 echo "== synthesis"
-$YOSYS -q -p "read_slang --threads 1 rtl/rv32i_core.sv rtl/uart_tx.sv rtl/soc_top.sv --top soc_top;
+$YOSYS -q -p "read_slang --threads 1 rtl/rv32i_core.sv rtl/uart_tx.sv rtl/spi_tx.sv rtl/soc_top.sv --top soc_top;
               synth_gowin -top soc_top -family gw2a -json $OUT/soc.json;
               tee -q -o $OUT/synth_stat.txt stat; tee -q -o $OUT/synth_check.txt check"
 grep -q "Found and reported 0 problems" "$OUT/synth_check.txt" || { cat "$OUT/synth_check.txt"; exit 1; }

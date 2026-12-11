@@ -14,7 +14,7 @@ PYTHON  := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 # make before 4.4 does not pass exported variables to $(shell), which cocotb uses.
 WITH_VENV := $(if $(wildcard .venv/bin/cocotb-config),PATH="$(abspath .venv/bin):$$PATH")
 
-RTL := rtl/rv32i_core.sv rtl/uart_tx.sv rtl/soc_top.sv
+RTL := rtl/rv32i_core.sv rtl/uart_tx.sv rtl/spi_tx.sv rtl/soc_top.sv
 
 .PHONY: help all setup core firmware sim mutants lint bitstream program flash check diagrams clean
 
@@ -76,4 +76,4 @@ diagrams:
 
 clean:
 	$(MAKE) -C firmware clean
-	rm -rf impl firmware.hex sim/sim_build sim/results.xml sim/firmware.hex sim/__pycache__ host/__pycache__
+	rm -rf impl firmware.hex sim/sim_build sim/results.xml sim/firmware.hex sim/screen.png sim/screen_expected.png sim/__pycache__ host/__pycache__

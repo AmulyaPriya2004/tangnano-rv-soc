@@ -25,13 +25,13 @@ GLUE_FILL, GLUE_LINE = "#ffe3bf", "#e07000"
 # ======================================================================
 
 def soc_overview():
-    d = Drawing(1100, 560)
+    d = Drawing(1100, 640)
     d.text(550, 28, "Tang Nano 20K SoC (soc_top)", 20, weight="bold")
 
     # board and FPGA
-    d.rect(20, 50, 1060, 490, "#fafafa", "#9e9e9e", 1.5, rx=12, dash="8,5")
+    d.rect(20, 50, 1060, 570, "#fafafa", "#9e9e9e", 1.5, rx=12, dash="8,5")
     d.text(40, 70, "Tang Nano 20K board", 14, anchor="start", weight="bold", color="#616161")
-    d.rect(45, 90, 790, 420, "#ffffff", "#37474f", 2, rx=10)
+    d.rect(45, 90, 790, 500, "#ffffff", "#37474f", 2, rx=10)
     d.text(65, 110, "GW2AR-18 FPGA: soc_top", 14, anchor="start", weight="bold")
 
     # core
@@ -46,47 +46,52 @@ def soc_overview():
 
     # wait-state logic
     d.box(330, 150, 120, 70, "1 wait state", GLUE_FILL, GLUE_LINE, size=13, sub="imem port")
-    d.box(330, 290, 120, 70, "1 wait state", GLUE_FILL, GLUE_LINE, size=13, sub="dmem port")
+    d.box(330, 300, 120, 70, "1 wait state", GLUE_FILL, GLUE_LINE, size=13, sub="dmem port")
 
     # RAM
     d.box(500, 130, 150, 110, "8 KB RAM", MEM_FILL, MEM_LINE, size=15,
           sub="dual-port block RAM\nport A: fetch\nport B: data")
 
     # decode and peripherals
-    d.box(500, 290, 120, 70, "address\ndecode", "#ffffff", DATA, size=13)
-    d.box(670, 270, 140, 55, "UART TX", PER_FILL, PER_LINE, size=14, sub="0x1000_0000")
-    d.box(670, 345, 140, 55, "GPIO", PER_FILL, PER_LINE, size=14, sub="0x2000_0000")
-    d.box(330, 420, 160, 60, "power-on reset", "#ffffff", DATA, size=13, sub="16 cycles")
+    d.box(500, 265, 110, 245, "address\ndecode", "#ffffff", DATA, size=13)
+    d.box(670, 265, 140, 50, "UART TX", PER_FILL, PER_LINE, size=14, sub="0x1000_0000")
+    d.box(670, 330, 140, 50, "GPIO", PER_FILL, PER_LINE, size=14, sub="0x2000_0000")
+    d.box(670, 395, 140, 50, "SPI screen port", PER_FILL, PER_LINE, size=13, sub="0x3000_0000")
+    d.box(670, 460, 140, 50, "ms timer", PER_FILL, PER_LINE, size=14, sub="0x4000_0000")
+    d.box(330, 500, 160, 60, "power-on reset", "#ffffff", DATA, size=13, sub="16 cycles")
 
     # wires: core <-> wait state
     d.line([(290, 175), (330, 175)], CORE_LINE, 2.2)
     d.line([(330, 200), (290, 200)], CORE_LINE, 2.2)
-    d.line([(290, 315), (330, 315)], CORE_LINE, 2.2)
-    d.line([(330, 340), (290, 340)], CORE_LINE, 2.2)
+    d.line([(290, 325), (330, 325)], CORE_LINE, 2.2)
+    d.line([(330, 350), (290, 350)], CORE_LINE, 2.2)
     d.text(310, 131, "req / ready", 10, color="#444444")
 
     # wait state -> RAM / decode
     d.line([(450, 185), (500, 185)], MEM_LINE, 2.2)
-    d.line([(450, 325), (500, 325)], DATA, 2.2)
-    d.line([(560, 290), (560, 240)], MEM_LINE, 2.2)
-    d.text(578, 265, "RAM", 10, anchor="start", color=MEM_LINE)
-    d.line([(620, 310), (670, 300)], PER_LINE, 2.2)
-    d.line([(620, 340), (670, 372)], PER_LINE, 2.2)
+    d.line([(450, 335), (500, 335)], DATA, 2.2)
+    d.line([(555, 265), (555, 240)], MEM_LINE, 2.2)
+    d.text(573, 253, "RAM", 10, anchor="start", color=MEM_LINE)
+    for y in (290, 355, 420, 485):
+        d.line([(610, y), (670, y)], PER_LINE, 2.2)
 
     # reset
-    d.line([(330, 450), (180, 450), (180, 390)], CONTROL, 1.8)
-    d.text(255, 440, "rst", 11, color=CONTROL)
+    d.line([(330, 530), (180, 530), (180, 390)], CONTROL, 1.8)
+    d.text(255, 520, "rst", 11, color=CONTROL)
 
     # outside the FPGA
-    d.box(880, 130, 170, 60, "27 MHz oscillator", EXT_FILL, EXT_LINE, size=13, sub="pin 4")
-    d.line([(880, 160), (835, 160)], DATA, 2)
-    d.text(858, 148, "clk27", 10, color="#444444")
-    d.box(880, 255, 170, 85, "BL616", EXT_FILL, EXT_LINE, size=14, sub="USB-serial bridge\nuart_tx: pin 69")
-    d.line([(810, 297), (880, 297)], PER_LINE, 2.2)
-    d.box(880, 380, 170, 60, "6 LEDs", EXT_FILL, EXT_LINE, size=14, sub="active low, pins 15-20")
-    d.line([(810, 372), (845, 372), (845, 410), (880, 410)], PER_LINE, 2.2)
-    d.line([(1050, 320), (1066, 320), (1066, 490), (1055, 490)], DATA, 1.8)
-    d.text(1048, 490, "USB-C to PC: programming + serial port", 11, anchor="end", color="#555555")
+    d.box(880, 110, 170, 60, "27 MHz oscillator", EXT_FILL, EXT_LINE, size=13, sub="pin 4")
+    d.line([(880, 140), (835, 140)], DATA, 2)
+    d.text(858, 128, "clk27", 10, color="#444444")
+    d.box(880, 215, 170, 85, "BL616", EXT_FILL, EXT_LINE, size=14, sub="USB-serial bridge\nuart_tx: pin 69")
+    d.line([(810, 290), (845, 290), (845, 257), (880, 257)], PER_LINE, 2.2)
+    d.box(880, 325, 170, 60, "2 LEDs", EXT_FILL, EXT_LINE, size=14, sub="active low, pins 15-16")
+    d.line([(810, 355), (880, 355)], PER_LINE, 2.2)
+    d.box(880, 400, 170, 95, "160x128 screen", EXT_FILL, EXT_LINE, size=14,
+          sub="ST7735S, SPI 6.75 MHz\npins 17-20, 30, 31")
+    d.line([(810, 420), (880, 440)], PER_LINE, 2.2)
+    d.line([(1050, 280), (1066, 280), (1066, 600), (1055, 600)], DATA, 1.8)
+    d.text(1048, 600, "USB-C to PC: programming + serial port", 11, anchor="end", color="#555555")
 
     d.save(os.path.join(OUT, "soc_overview.svg"))
 
@@ -182,7 +187,7 @@ def flow():
     d.rect(430, 60, 380, 110, "#f1f8ec", STAGE["IF"][1], 1.5, rx=10)
     d.text(620, 80, "simulation (make sim)", 14, weight="bold", color=STAGE["IF"][1])
     d.box(450, 95, 150, 60, "Icarus Verilog", "#ffffff", DATA, size=13, sub="soc_top + core")
-    d.box(640, 95, 150, 60, "cocotb test", "#ffffff", DATA, size=13, sub="decodes uart_tx")
+    d.box(640, 95, 150, 60, "cocotb test", "#ffffff", DATA, size=13, sub="decodes UART + SPI")
     d.line([(600, 125), (640, 125)], DATA, 2)
 
     # hardware path

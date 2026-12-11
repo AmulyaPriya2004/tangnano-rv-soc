@@ -9,3 +9,5 @@ sim/results.xml
 sim/firmware.hex
 /firmware.hex
 impl/
+sim/screen.png
+sim/screen_expected.png

@@ -56,11 +56,15 @@ This builds the firmware, lints the RTL and runs the simulation. The end of the 
 ** TESTS=1 PASS=1 FAIL=0 SKIP=0 **
 ```
 
-The simulation log also prints the text the firmware sent over the UART:
+The simulation log also prints the text the firmware sent over the UART, and the decoded screen is
+saved as `sim/screen.png`:
 
 ```
 'BOOT OK\r\nCNT 0\r\nCNT 1\r\n ... CNT 7\r\nDONE\r\n'
+74 screen commands, picture in sim/screen.png
 ```
+
+The simulation takes about a minute: most of it is the firmware clearing the screen over SPI.
 
 ## The core
 

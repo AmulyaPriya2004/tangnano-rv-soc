@@ -1,8 +1,7 @@
 #include <stdint.h>
 
-#define UART_TX      (*(volatile uint32_t *)0x10000000u)
-#define UART_STATUS  (*(volatile uint32_t *)0x10000004u)  /* bit 0: busy */
-#define GPIO_OUT     (*(volatile uint32_t *)0x20000000u)
+#include "lcd.h"
+#include "soc.h"
 
 static void uart_putc(char c) {
     while (UART_STATUS & 1u) { }   /* poll before every write */
@@ -13,18 +12,26 @@ static void uart_puts(const char *s) {
     while (*s) uart_putc(*s++);
 }
 
-static void uart_digit(uint32_t d) {   /* d < 10; avoids / and % (no M extension, no libgcc) */
-    uart_putc((char)('0' + d));
-}
-
 int main(void) {
+    char cnt[] = "CNT 0";
+
+    lcd_init();
+    lcd_fill(BLACK);
+    lcd_backlight(1);
+
     uart_puts("BOOT OK\r\n");
+    lcd_text(8, 8, "BOOT OK", GREEN, BLACK);
+
+    lcd_text(8, 56, "CNT", WHITE, BLACK);
     for (uint32_t i = 0; i < 8; i++) {
         GPIO_OUT = i;
-        uart_puts("CNT ");
-        uart_digit(i);
+        cnt[4] = (char)('0' + i);   /* i < 10; avoids / and % (no M extension, no libgcc) */
+        uart_puts(cnt);
         uart_puts("\r\n");
+        lcd_text(8 + 4 * 12, 56, &cnt[4], WHITE, BLACK);   /* only the digit changes */
     }
+
     uart_puts("DONE\r\n");
+    lcd_text(8, 104, "DONE", GREEN, BLACK);
     for (;;) { }
 }

@@ -1,4 +1,5 @@
-// Tang Nano 20K SoC: riscv_core (5-stage RV32I) + 8 KB RAM + UART TX + LEDs.
+// Tang Nano 20K SoC: riscv_core (5-stage RV32I) + 8 KB RAM + UART TX + LEDs
+// + SPI port for a 160x128 ST7735S screen + millisecond timer.
 // Memory map is in README.md.
 //
 // The core uses a req/ready handshake on both memory ports and wants read
@@ -8,11 +9,18 @@
 //   2nd cycle of req: ready = 1, rdata is valid, writes happen at this edge
 module soc_top #(
     parameter integer MEM_WORDS = 2048,          // 8 KB, same as firmware/link.ld
-    parameter         INIT_FILE = "firmware.hex"
+    parameter         INIT_FILE = "firmware.hex",
+    parameter integer MS_DIV    = 27000          // clocks per timer tick: 1 ms at 27 MHz
 )(
     input  wire       clk27,                     // 27 MHz board clock
-    output wire [5:0] led_n,                     // LEDs, active low [verify polarity]
-    output wire       uart_tx                    // to the BL616 USB-UART [verify pin]
+    output wire [1:0] led_n,                     // LEDs, active low [verify pins and polarity]
+    output wire       uart_tx,                   // to the BL616 USB-UART
+    output wire       lcd_sclk,                  // screen SPI clock
+    output wire       lcd_mosi,                  // screen SPI data (SDA)
+    output wire       lcd_cs_n,                  // screen chip select, active low
+    output wire       lcd_dc,                    // screen RS: 0 = command, 1 = data
+    output wire       lcd_rst_n,                 // screen reset, active low
+    output wire       lcd_bl                     // screen backlight, 1 = on
 );
     // power-on reset, 16 cycles
     reg [4:0] rst_cnt = 5'd0;
@@ -56,10 +64,13 @@ module soc_top #(
     assign imem_ready = imem_req && i_wait;
     assign dmem_ready = dmem_req && d_wait;
 
-    wire sel_ram  = (dmem_addr[31:28] == 4'h0);
-    wire sel_uart = (dmem_addr[31:28] == 4'h1);
-    wire sel_gpio = (dmem_addr[31:28] == 4'h2);
-    wire wr       = dmem_ready && dmem_we;       // exactly one pulse per store
+    wire       sel_ram  = (dmem_addr[31:28] == 4'h0);
+    wire       sel_uart = (dmem_addr[31:28] == 4'h1);
+    wire       sel_gpio = (dmem_addr[31:28] == 4'h2);
+    wire       sel_lcd  = (dmem_addr[31:28] == 4'h3);
+    wire       sel_tmr  = (dmem_addr[31:28] == 4'h4);
+    wire [1:0] reg_sel  = dmem_addr[3:2];         // register inside a peripheral
+    wire       wr       = dmem_ready && dmem_we;  // exactly one pulse per store
 
     // RAM: port A fetches instructions, port B is the data port
     localparam integer AW = $clog2(MEM_WORDS);
@@ -89,10 +100,10 @@ module soc_top #(
     // so wdata[7:0] is fine for sb/sh/sw)
     reg  [5:0] led_q = 6'd0;
     wire       uart_busy;
-    wire       uart_go = wr && sel_uart && (dmem_addr[3:2] == 2'b00);
+    wire       uart_go = wr && sel_uart && (reg_sel == 2'd0);
 
     always @(posedge clk27)
-        if (wr && sel_gpio && (dmem_addr[3:2] == 2'b00))
+        if (wr && sel_gpio && (reg_sel == 2'd0))
             led_q <= dmem_wdata[5:0];
 
     uart_tx #(.DIV(234)) u_uart (                // keep equal to DIV in sim/test_soc.py
@@ -103,14 +114,67 @@ module soc_top #(
         .txd  (uart_tx)
     );
 
+    // Screen: SPI data at +0, status at +4, control at +8.
+    // Control bits: 0 = select (CS low), 1 = data (RS high), 2 = hold in reset, 3 = backlight.
+    // After configuration the screen is held in reset until the firmware releases it.
+    reg  [3:0] lcd_ctrl = 4'b0100;
+    wire       spi_busy;
+    wire       spi_go = wr && sel_lcd && (reg_sel == 2'd0);
+
+    always @(posedge clk27)
+        if (rst)
+            lcd_ctrl <= 4'b0100;
+        else if (wr && sel_lcd && (reg_sel == 2'd2))
+            lcd_ctrl <= dmem_wdata[3:0];
+
+    spi_tx #(.DIV(2)) u_spi (                    // 6.75 MHz SCLK
+        .clk  (clk27),
+        .data (dmem_wdata[7:0]),
+        .valid(spi_go),
+        .busy (spi_busy),
+        .sclk (lcd_sclk),
+        .mosi (lcd_mosi)
+    );
+
+    assign lcd_cs_n  = ~lcd_ctrl[0];
+    assign lcd_dc    =  lcd_ctrl[1];
+    assign lcd_rst_n = ~lcd_ctrl[2];
+    assign lcd_bl    =  lcd_ctrl[3];
+
+    // Timer: milliseconds since reset (MS_DIV clocks per tick)
+    localparam integer MS_LAST_I = MS_DIV - 1;
+    localparam [15:0]  MS_LAST   = MS_LAST_I[15:0];
+    reg [15:0] ms_pre = 16'd0;
+    reg [31:0] ms_cnt = 32'd0;
+    always @(posedge clk27) begin
+        if (rst) begin
+            ms_pre <= 16'd0;
+            ms_cnt <= 32'd0;
+        end else if (ms_pre == MS_LAST) begin
+            ms_pre <= 16'd0;
+            ms_cnt <= ms_cnt + 32'd1;
+        end else begin
+            ms_pre <= ms_pre + 16'd1;
+        end
+    end
+
     // data read mux, registered in the first cycle like the RAM
     reg        rd_ram   = 1'b1;
     reg [31:0] periph_q = 32'd0;
     always @(posedge clk27) begin
-        rd_ram   <= sel_ram;
-        periph_q <= sel_uart ? {31'd0, uart_busy} : {26'd0, led_q};
+        rd_ram <= sel_ram;
+        if (sel_uart)
+            periph_q <= {31'd0, uart_busy};
+        else if (sel_gpio)
+            periph_q <= {26'd0, led_q};
+        else if (sel_lcd)
+            periph_q <= (reg_sel == 2'd2) ? {28'd0, lcd_ctrl} : {31'd0, spi_busy};
+        else if (sel_tmr)
+            periph_q <= ms_cnt;
+        else
+            periph_q <= 32'd0;
     end
     assign dmem_rdata = rd_ram ? ram_q : periph_q;
 
-    assign led_n = ~led_q;
+    assign led_n = ~led_q[1:0];
 endmodule

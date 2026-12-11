@@ -16,7 +16,7 @@
 <text font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="525.0" y="134.8">soc_top + core</tspan></text>
 <rect x="640" y="95" width="150" height="60" rx="6" fill="#ffffff" stroke="#37474f" stroke-width="1.6"/>
 <text font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="715.0" y="119.0">cocotb test</tspan></text>
-<text font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="715.0" y="134.8">decodes uart_tx</tspan></text>
+<text font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="715.0" y="134.8">decodes UART + SPI</tspan></text>
 <polyline points="600,125 640,125" fill="none" stroke="#37474f" stroke-width="2" stroke-linejoin="round" marker-end="url(#m37474f)"/>
 <rect x="430" y="230" width="640" height="130" rx="10" fill="#eef4fc" stroke="#2f7fd1" stroke-width="1.5"/>
 <text font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#2f7fd1"><tspan x="750" y="250.0">hardware (make bitstream, make program, make check)</tspan></text>
