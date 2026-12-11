@@ -237,11 +237,6 @@ docs/           documentation, diagrams/ draws images/*.svg
 
 ## Not verified
 
-- **Pins:** not checked against the schematic. Clock (4), UART TX (69), UART RX (70) and the screen pins (17-20, 30, 31)
-  match the Tang Nano setup in `lnf-2026-core` (`synth/tangnano.cst`). The LED pins (15, 16) are from
-  memory; the LEDs being active low is from the Sipeed board page.
-- **Screen orientation and colors:** the screen is used in its power-on orientation, as in `lnf-2026-core`.
-  Only black, white and green are used, which look the same on RGB and BGR panels.
 - **Gowin IDE flow:** `scripts/build_gowin.tcl` is not tested; the open-source flow is the tested one.
 - **cocotb 1.x:** tested with cocotb 2.1.0; the test supports both clock argument names.
 
