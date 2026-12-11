@@ -11,12 +11,18 @@ MODULE := test_soc
 VERILOG_SOURCES := $(abspath ../rtl/rv32i_core.sv ../rtl/uart_tx.sv ../rtl/soc_top.sv)
 COMPILE_ARGS += -g2012
 
-# use ../.venv if it exists
+# Use ../.venv if it exists. This works with make 4.4 or newer; older make does
+# not pass the new PATH to $(shell), so run `make sim` from the repository root
+# (it sets PATH before starting this makefile) or activate .venv first.
 ifneq ($(wildcard ../.venv/bin/cocotb-config),)
 export PATH := $(abspath ../.venv/bin):$(PATH)
 endif
 
-include $(shell cocotb-config --makefiles)/Makefile.sim
+COCOTB_MAKEFILES := $(shell cocotb-config --makefiles 2>/dev/null)
+ifeq ($(COCOTB_MAKEFILES),)
+$(error cocotb-config not found: run "make sim" from the repository root, or activate .venv)
+endif
+include $(COCOTB_MAKEFILES)/Makefile.sim
 
 firmware.hex: ../firmware/firmware.hex
 	cp $< $@

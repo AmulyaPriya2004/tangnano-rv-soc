@@ -10,6 +10,9 @@ CORE    ?= ../riscv-5stage-pipeline
 
 # use the project's virtual environment if it exists
 PYTHON  := $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
+# PATH for the simulation sub-makes. It must be set before the sub-make starts:
+# make before 4.4 does not pass exported variables to $(shell), which cocotb uses.
+WITH_VENV := $(if $(wildcard .venv/bin/cocotb-config),PATH="$(abspath .venv/bin):$$PATH")
 
 RTL := rtl/rv32i_core.sv rtl/uart_tx.sv rtl/soc_top.sv
 
@@ -45,10 +48,10 @@ firmware:
 	$(MAKE) -C firmware
 
 sim: firmware
-	$(MAKE) -C sim
+	$(WITH_VENV) $(MAKE) -C sim
 
 mutants: firmware
-	scripts/check_mutants.sh
+	$(WITH_VENV) scripts/check_mutants.sh
 
 # DECLFILENAME is off because rv32i_core.sv holds all modules of the core in one file
 lint:
@@ -73,5 +76,4 @@ diagrams:
 
 clean:
 	$(MAKE) -C firmware clean
-	$(MAKE) -C sim clean
-	rm -rf impl firmware.hex sim/__pycache__ host/__pycache__
+	rm -rf impl firmware.hex sim/sim_build sim/results.xml sim/firmware.hex sim/__pycache__ host/__pycache__
