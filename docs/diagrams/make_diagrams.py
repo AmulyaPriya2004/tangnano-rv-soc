@@ -48,17 +48,21 @@ def soc_overview():
     d.box(330, 150, 120, 70, "1 wait state", GLUE_FILL, GLUE_LINE, size=13, sub="imem port")
     d.box(330, 300, 120, 70, "1 wait state", GLUE_FILL, GLUE_LINE, size=13, sub="dmem port")
 
+    # boot ROM, on the fetch port only
+    d.box(330, 232, 120, 52, "1 KB boot ROM", MEM_FILL, MEM_LINE, size=12, sub="0x5000_0000")
+    d.line([(390, 220), (390, 232)], MEM_LINE, 2.2)
+
     # RAM
     d.box(500, 130, 150, 110, "8 KB RAM", MEM_FILL, MEM_LINE, size=15,
           sub="dual-port block RAM\nport A: fetch\nport B: data")
 
     # decode and peripherals
     d.box(500, 265, 110, 245, "address\ndecode", "#ffffff", DATA, size=13)
-    d.box(670, 265, 140, 50, "UART TX", PER_FILL, PER_LINE, size=14, sub="0x1000_0000")
+    d.box(670, 265, 140, 50, "UART TX / RX", PER_FILL, PER_LINE, size=14, sub="0x1000_0000")
     d.box(670, 330, 140, 50, "GPIO", PER_FILL, PER_LINE, size=14, sub="0x2000_0000")
     d.box(670, 395, 140, 50, "SPI screen port", PER_FILL, PER_LINE, size=13, sub="0x3000_0000")
     d.box(670, 460, 140, 50, "ms timer", PER_FILL, PER_LINE, size=14, sub="0x4000_0000")
-    d.box(330, 500, 160, 60, "power-on reset", "#ffffff", DATA, size=13, sub="16 cycles")
+    d.box(330, 500, 160, 60, "reset", "#ffffff", DATA, size=13, sub="power-up or boot magic")
 
     # wires: core <-> wait state
     d.line([(290, 175), (330, 175)], CORE_LINE, 2.2)
@@ -83,7 +87,7 @@ def soc_overview():
     d.box(880, 110, 170, 60, "27 MHz oscillator", EXT_FILL, EXT_LINE, size=13, sub="pin 4")
     d.line([(880, 140), (835, 140)], DATA, 2)
     d.text(858, 128, "clk27", 10, color="#444444")
-    d.box(880, 215, 170, 85, "BL616", EXT_FILL, EXT_LINE, size=14, sub="USB-serial bridge\nuart_tx: pin 69")
+    d.box(880, 215, 170, 85, "BL616", EXT_FILL, EXT_LINE, size=14, sub="USB-serial bridge\ntx: pin 69, rx: pin 70")
     d.line([(810, 290), (845, 290), (845, 257), (880, 257)], PER_LINE, 2.2)
     d.box(880, 325, 170, 60, "2 LEDs", EXT_FILL, EXT_LINE, size=14, sub="active low, pins 15-16")
     d.line([(810, 355), (880, 355)], PER_LINE, 2.2)

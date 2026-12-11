@@ -127,6 +127,7 @@ def check_init(screen, resets):
 
 @cocotb.test()
 async def firmware_prints_expected_text(dut):
+    dut.uart_rx.value = 1          # UART idle; the bootloader test drives it
     cocotb.start_soon(clock(dut.clk27, CLK_NS).start())
     writes = [0]
     screen = lcd.ST7735()

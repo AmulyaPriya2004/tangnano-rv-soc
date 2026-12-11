@@ -7,6 +7,7 @@ set_option -top_module soc_top
 set_option -verilog_std sysv2017
 add_file rtl/soc_top.sv
 add_file rtl/uart_tx.sv
+add_file rtl/uart_rx.sv
 add_file rtl/spi_tx.sv
 add_file rtl/rv32i_core.sv
 add_file constraints/tangnano20k.cst

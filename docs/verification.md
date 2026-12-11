@@ -12,7 +12,7 @@ pins.
 
 | Check | Command | What it shows |
 |---|---|---|
-| Simulation | `make sim` | the firmware runs on the core, prints the expected text and draws the expected screen |
+| Simulation | `make sim` | the firmware runs on the core, prints the expected text and draws the expected screen; a program loads through the bootloader |
 | Broken designs | `make mutants` | the simulation test fails when the design is wrong |
 | Lint | `make lint` | `verilator --lint-only -Wall` is clean |
 | Synthesis, place and route | `make bitstream` | the design fits and meets timing at 27 MHz |
@@ -54,9 +54,25 @@ Makefile sets the timer's `MS_DIV` to 27 instead of 27000 (one tick = 1 µs); th
 other hardware are the same as on the board. Run time is about one minute (94 ms of simulated time,
 about 2.5 million cycles).
 
+## The bootloader test
+
+`sim/test_boot.py` runs second, in the same simulation, so the RAM holds `firmware/main.c` and that
+program is running. The test drives the `uart_rx` pin like `host/load.py` does (8N1, 115200 baud) and
+decodes `uart_tx`:
+
+1. The boot magic, then nothing: `LOAD`, then `ERR` after the 1000-tick timeout.
+2. The magic and a program with a wrong CRC. The program is the magic itself, twice, so the hardware
+   must ignore it during the load: the answer must be exactly `ERR` (no second `LOAD`).
+3. The magic and `firmware/hello.bin` with the right CRC: exactly `OK`, then `HELLO FROM RAM`, which
+   only the loaded program prints; `boot_req` must be clear again.
+
+It takes about 20 ms of simulated time (12 s). `host/load.py` itself was tried against a simulated
+serial device (a pty answering like the boot ROM): load, `--check` with PASS, an `ERR` answer and no
+answer.
+
 ## Does the test catch bugs?
 
-`make mutants` (`scripts/check_mutants.sh`) copies the project to a temporary directory eleven times,
+`make mutants` (`scripts/check_mutants.sh`) copies the project to a temporary directory sixteen times,
 breaks each copy in a different way, runs the simulation, and checks that it fails with the expected
 message. The cases run in parallel (`JOBS=n` sets how many); the project itself is not changed.
 
@@ -65,7 +81,7 @@ message. The cases run in parallel (`JOBS=n` sets how many); the project itself 
 | wrong text | firmware counts to 6 instead of 7 | `missing line: 'CNT 7'` |
 | bus never ready | `dmem_ready` stuck at 0 | `no start bit, core or firmware is stuck (received so far: '')` |
 | wrong baud rate | UART `DIV` 117 instead of 234 | `no stop bit (framing error)` |
-| no wait state | `imem_ready` without the wait cycle | `no start bit, core or firmware is stuck (received so far: '')` |
+| no wait state | `imem_ready` without the wait cycle | `missing line: 'BOOT OK'` (the core runs wrong instructions) |
 | LED polarity | LEDs not inverted | `led_n = 11` |
 | store sent twice | store in both cycles of the handshake | `142 UART writes for 71 characters` |
 | SPI bit order | SPI sends LSB first | `init sequence [...]` |
@@ -73,22 +89,32 @@ message. The cases run in parallel (`JOBS=n` sets how many); the project itself 
 | short reset delay | firmware waits 1 ms after the screen reset instead of 120 | `only 6 ms from reset to SWRESET (need 120)` |
 | wrong pixel order | font columns scaled wrongly in the driver | `screen differs from the expected picture in 880 pixels` |
 | wrong divide | long division in `muldiv.c` subtracts one step too late | `no start bit [...] (received so far: 'MATH FAIL\r\n')` |
+| RX bit order | `uart_rx` shifts the bits in the wrong direction | `after the boot magic: no b'LOAD\r\n'` |
+| magic during load | the magic also resets during a load | `after a wrong CRC: b'LOADLOAD\r\nERR\r\n'` |
+| CRC not checked | the boot ROM skips the CRC compare | `after a wrong CRC: no b'ERR\r\n' (received b'OK\r\n')` |
+| no timeout | the boot ROM waits for a byte forever | `after a timeout: no b'ERR\r\n'` |
+| boot_req kept | the boot ROM does not clear `boot_req` after a load | `boot_req still set after the load` |
 
 ```
 $ make mutants
 wrong text         ok, failed with: ["missing line: 'CNT 7'"]
 bus never ready    ok, failed with: no start bit, core or firmware is stuck (received so far: '')
 wrong baud rate    ok, failed with: no stop bit (framing error)
-no wait state      ok, failed with: no start bit, core or firmware is stuck (received so far: '')
+no wait state      ok, failed with: ["missing line: 'BOOT OK'", "missing line: 'CNT 0'", "missin ...
 LED polarity       ok, failed with: led_n = 11
 store sent twice   ok, failed with: 142 UART writes for 71 characters
 SPI bit order      ok, failed with: ["init sequence [('0x80', []), ('0x80', []), ('0x0', [128]), ...
-screen RS stuck    ok, failed with: ["init sequence [('SWRESET', []), ('SLPOUT', []), ('COLMOD', []), ...
+screen RS stuck    ok, failed with: ["init sequence [('SWRESET', []), ('SLPOUT', []), ('COLMOD', ...
 short reset delay  ok, failed with: ['only 6 ms from reset to SWRESET (need 120)']
-wrong pixel order  ok, failed with: screen differs from the expected picture in 880 pixels, first at (16, 8)
-wrong divide       ok, failed with: no start bit, core or firmware is stuck (received so far: 'MATH FAIL\r\n')
+wrong pixel order  ok, failed with: screen differs from the expected picture in 880 pixels, firs ...
+wrong divide       ok, failed with: no start bit, core or firmware is stuck (received so far: 'M ...
+RX bit order       ok, failed with: after the boot magic: no b'LOAD\r\n' (received b'')
+magic during load  ok, failed with: after a wrong CRC: b'LOADLOAD\r\nERR\r\n'
+CRC not checked    ok, failed with: after a wrong CRC: no b'ERR\r\n' (received b'OK\r\n')
+no timeout         ok, failed with: after a timeout: no b'ERR\r\n' (received b'')
+boot_req kept      ok, failed with: boot_req still set after the load
 
-All 11 broken designs were caught.
+All 16 broken designs were caught.
 ```
 
 The "short reset delay" case reports 6 ticks, not 1: in simulation a tick is only 1 µs

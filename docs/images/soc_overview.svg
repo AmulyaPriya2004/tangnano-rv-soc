@@ -26,13 +26,17 @@
 <rect x="330" y="300" width="120" height="70" rx="6" fill="#ffe3bf" stroke="#e07000" stroke-width="1.6"/>
 <text font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="390.0" y="329.0">1 wait state</tspan></text>
 <text font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="390.0" y="344.8">dmem port</tspan></text>
+<rect x="330" y="232" width="120" height="52" rx="6" fill="#ede4f7" stroke="#6a3fb5" stroke-width="1.6"/>
+<text font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="390.0" y="252.6">1 KB boot ROM</tspan></text>
+<text font-family="Helvetica, Arial, sans-serif" font-size="9" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="390.0" y="267.2">0x5000_0000</tspan></text>
+<polyline points="390,220 390,232" fill="none" stroke="#6a3fb5" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m6a3fb5)"/>
 <rect x="500" y="130" width="150" height="110" rx="6" fill="#ede4f7" stroke="#6a3fb5" stroke-width="1.6"/>
 <text font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="575.0" y="163.4">8 KB RAM</tspan></text>
 <text font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="575.0" y="181.6">dual-port block RAM</tspan><tspan x="575.0" y="196.0">port A: fetch</tspan><tspan x="575.0" y="210.4">port B: data</tspan></text>
 <rect x="500" y="265" width="110" height="245" rx="6" fill="#ffffff" stroke="#37474f" stroke-width="1.6"/>
 <text font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="555.0" y="379.7">address</tspan><tspan x="555.0" y="395.3">decode</tspan></text>
 <rect x="670" y="265" width="140" height="50" rx="6" fill="#fff4c7" stroke="#d9a400" stroke-width="1.6"/>
-<text font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="740.0" y="283.4">UART TX</tspan></text>
+<text font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="740.0" y="283.4">UART TX / RX</tspan></text>
 <text font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="740.0" y="300.4">0x1000_0000</tspan></text>
 <rect x="670" y="330" width="140" height="50" rx="6" fill="#fff4c7" stroke="#d9a400" stroke-width="1.6"/>
 <text font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="740.0" y="348.4">GPIO</tspan></text>
@@ -44,8 +48,8 @@
 <text font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="740.0" y="478.4">ms timer</tspan></text>
 <text font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="740.0" y="495.4">0x4000_0000</tspan></text>
 <rect x="330" y="500" width="160" height="60" rx="6" fill="#ffffff" stroke="#37474f" stroke-width="1.6"/>
-<text font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="410.0" y="524.0">power-on reset</tspan></text>
-<text font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="410.0" y="539.8">16 cycles</tspan></text>
+<text font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="410.0" y="524.0">reset</tspan></text>
+<text font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="410.0" y="539.8">power-up or boot magic</tspan></text>
 <polyline points="290,175 330,175" fill="none" stroke="#2f7fd1" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m2f7fd1)"/>
 <polyline points="330,200 290,200" fill="none" stroke="#2f7fd1" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m2f7fd1)"/>
 <polyline points="290,325 330,325" fill="none" stroke="#2f7fd1" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#m2f7fd1)"/>
@@ -68,7 +72,7 @@
 <text font-family="Helvetica, Arial, sans-serif" font-size="10" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#444444"><tspan x="858" y="128.0">clk27</tspan></text>
 <rect x="880" y="215" width="170" height="85" rx="6" fill="#ececec" stroke="#8d8d8d" stroke-width="1.6"/>
 <text font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="965.0" y="244.3">BL616</tspan></text>
-<text font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="965.0" y="261.3">USB-serial bridge</tspan><tspan x="965.0" y="274.5">uart_tx: pin 69</tspan></text>
+<text font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" dominant-baseline="middle" font-weight="normal" style="" fill="#555555"><tspan x="965.0" y="261.3">USB-serial bridge</tspan><tspan x="965.0" y="274.5">tx: pin 69, rx: pin 70</tspan></text>
 <polyline points="810,290 845,290 845,257 880,257" fill="none" stroke="#d9a400" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#md9a400)"/>
 <rect x="880" y="325" width="170" height="60" rx="6" fill="#ececec" stroke="#8d8d8d" stroke-width="1.6"/>
 <text font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" dominant-baseline="middle" font-weight="bold" style="" fill="#222222"><tspan x="965.0" y="348.4">2 LEDs</tspan></text>

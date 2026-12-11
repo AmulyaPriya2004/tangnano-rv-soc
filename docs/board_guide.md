@@ -79,9 +79,9 @@ make bitstream       # about 3-4 minutes
 `GW2AR-LV18QN88C8/I7`, and `gowin_pack`. Check the end of the output:
 
 ```
-Info: Max frequency for clock 'u_core.clk': 82.65 MHz (PASS at 27.00 MHz)
-Info:                 LUT4:    6230/  20736    30%
-Info:                  DFF:    1735/  15552    11%
+Info: Max frequency for clock 'u_core.clk': 87.51 MHz (PASS at 27.00 MHz)
+Info:                 LUT4:    6975/  20736    33%
+Info:                  DFF:    1841/  15552    11%
 Info:                BSRAM:       8/     46    17%
 == bitstream
 wrote impl/soc_top.fs
@@ -161,16 +161,44 @@ so after the run both are **on**.
 After `make flash` the design starts at every power-up, but the text is printed before the serial
 port can be opened, so use `make program` for the UART check.
 
+## Loading programs over the UART
+
+With the bootloader, a new program does not need a new bitstream. Write the bitstream to flash once:
+
+```sh
+make bitstream
+make flash
+```
+
+Then, for every program (the board stays connected; the same serial port as `make check`):
+
+```sh
+make load                  # firmware/hello.bin: prints HELLO FROM RAM, then blinks the LEDs
+make load PROG=firmware    # the main program, firmware/firmware.bin
+make load-check            # the main program, and compare its output like make check (PASS)
+```
+
+`make load` prints, for example:
+
+```
+sent 129 bytes from firmware/hello.bin (0.01 s)
+loaded, the program says:
+HELLO FROM RAM
+```
+
+The loaded program is lost at power-off; the flash then starts the program that is in the
+bitstream again. To use another port: `make load PORT=/dev/ttyUSB0`.
+
 ## Gowin IDE instead of the open-source tools
 
 ```sh
-cp firmware/firmware.hex .
+cp firmware/firmware.hex boot/boot.hex .
 gw_sh scripts/build_gowin.tcl
 ```
 
 Then load the generated `.fs` file with the Gowin Programmer. This flow is not tested; check the
 device name in `scripts/build_gowin.tcl` for your IDE version, and that the IDE finds
-`firmware.hex` (the `$readmemh` path is relative to the project directory).
+`firmware.hex` and `boot.hex` (the `$readmemh` paths are relative to the project directory).
 
 ## Troubleshooting
 
@@ -188,3 +216,5 @@ device name in `scripts/build_gowin.tcl` for your IDE version, and that the IDE 
 | board not found, or UART garbled at 4x the baud rate | old BL616 debugger firmware (Sipeed FAQ) | connect without a USB hub, try another cable, update the debugger firmware ([Sipeed guide](https://wiki.sipeed.com/hardware/en/tang/common-doc/update_debugger.html)) |
 | `make bitstream` fails in nextpnr | see `impl/pnr.log` | the last lines name the problem (often a pin name that does not match the .cst) |
 | works in simulation, not on the board | old bitstream | run `make bitstream` again after every firmware or RTL change |
+| `make load`: no LOAD from the board | a bitstream without the bootloader, wrong port, or `make check` still has the port open | `make bitstream` and `make flash`, check `PORT`, close other serial programs |
+| `make load`: the board answered ERR | bytes lost or changed on the way | run it again; if it repeats, try another USB cable or port |

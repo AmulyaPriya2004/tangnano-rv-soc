@@ -9,12 +9,14 @@ after reset.
 |---|---|
 | `firmware/start.S` | `_start`: sets the stack pointer to the top of RAM, calls `main`, then loops |
 | `firmware/main.c` | the program: status over the UART and on the screen, counter on the LEDs |
+| `firmware/hello.c` | a small example program, for `make load` |
 | `firmware/soc.h` | register addresses and `delay_ms()` |
 | `firmware/lcd.c`, `lcd.h` | ST7735S screen driver: init, fill, 2x text |
 | `firmware/font.c`, `font.h` | 5x7 font: space, 0-9, A-Z |
 | `firmware/muldiv.c` | software multiply and divide, called by GCC for `*`, `/`, `%` |
 | `firmware/link.ld` | everything (code, read-only data, data, bss) in the 8 KB RAM at 0x0000_0000 |
-| `firmware/Makefile` | build: `.elf` -> `.bin` -> `firmware.hex` |
+| `firmware/Makefile` | build: `.elf` -> `.bin` -> `firmware.hex`; also `hello.bin` |
+| `boot/boot.S` | the bootloader in the boot ROM (separate build: `make boot`) |
 | `tools/bin2hex.py` | binary to one 32-bit word per line, padded to 2048 words |
 
 ## Build
@@ -113,12 +115,22 @@ Checked in two ways:
 2. If the output changes, update `host/expect.py`: the simulation and the hardware check use it.
    If the screen changes, update `SCREEN` in `sim/test_soc.py`.
 3. `make sim` to test in simulation.
-4. `make bitstream` and `make program` to run it on the board (the program is stored in the
-   bitstream, so the bitstream must be rebuilt; see below).
+4. On the board: `make load PROG=firmware` sends it over the UART (the bootloader bitstream must
+   be on the board), or `make bitstream` and `make program` put it into the bitstream; see below.
+
+A new program in its own file, for example `firmware/blink.c`: add a rule like the one for
+`hello.elf` in `firmware/Makefile`, then `make load PROG=blink`.
 
 ## How the program gets into the FPGA
 
 `firmware.hex` is read by `$readmemh` in `soc_top.sv`. In simulation this happens at time 0; in the
 FPGA build Yosys puts the content into the block RAM initial values, so it becomes part of the
-bitstream. When the FPGA is configured the RAM already holds the program, and the core starts at
-address 0 when the power-on reset ends.
+bitstream. When the FPGA is configured the RAM already holds the program. The core starts in the boot ROM,
+which jumps to address 0 right away.
+
+The other way is the bootloader: `make load` (`host/load.py`) sends the boot magic, the core is
+reset into the boot ROM, and the boot ROM writes the `.bin` file that follows into the RAM and jumps
+to it. That takes about 1 s for 8 KB and needs no new bitstream. The program is the same either way:
+linked at address 0, started by `start.S`. `.bss` is not cleared by `start.S` and a loaded program
+starts with whatever the previous program left in RAM, so initialise variables you rely on (or clear
+`.bss` in `start.S`). The protocol is described in [architecture.md](architecture.md#boot-rom-and-bootloader).
