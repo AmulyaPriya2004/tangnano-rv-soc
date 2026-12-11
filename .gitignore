@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+firmware/firmware.elf
+firmware/firmware.bin
+firmware/firmware.hex
+firmware/firmware.lst
+sim/sim_build/
+sim/results.xml
+sim/firmware.hex
+/firmware.hex
+impl/
