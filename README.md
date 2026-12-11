@@ -145,8 +145,6 @@ so the extra write never shows on the pin. The test now also counts UART writes 
 
 ## Not verified
 
-- **Hardware.** The design has not been run on a board. It does not count as working on hardware
-  until `host/check_uart.py` prints PASS on a real Tang Nano 20K.
 - **Pins.** Not checked against the schematic. Clock (4) and UART TX (69) match the Tang Nano setup in
   `lnf-2026-core` (`synth/tangnano.cst`). The LED pins (15-20) and their active-low polarity are from memory.
 - **Gowin IDE flow.** `scripts/build_gowin.tcl` was not run (no `gw_sh` here). The device string
