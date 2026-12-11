@@ -20,10 +20,14 @@ module soc_top #(
     wire rst = ~rst_cnt[4];
 
     wire        imem_req, imem_ready;
-    wire [31:0] imem_addr, imem_rdata;
+    wire [31:0] imem_rdata;
     wire        dmem_req, dmem_we, dmem_ready;
     wire [3:0]  dmem_be;
-    wire [31:0] dmem_addr, dmem_wdata, dmem_rdata;
+    wire [31:0] dmem_wdata, dmem_rdata;
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire [31:0] imem_addr, dmem_addr;            // only the decoded bits are used
+    wire        retire;                          // performance counter pulse, not used here
+    /* verilator lint_on UNUSEDSIGNAL */
 
     riscv_core #(.RESET_PC(32'h0000_0000)) u_core (
         .clk       (clk27),
@@ -39,7 +43,7 @@ module soc_top #(
         .dmem_wdata(dmem_wdata),
         .dmem_rdata(dmem_rdata),
         .dmem_ready(dmem_ready),
-        .retire    ()
+        .retire    (retire)
     );
 
     // one wait state on each port

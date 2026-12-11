@@ -1,63 +1,81 @@
-# Tang Nano 20K RV32I SoC: same firmware in simulation and on hardware
+# Tang Nano 20K RV32I SoC
 
-Goal: run one C firmware in cocotb simulation and on the board, and check both UART outputs against the same expected text.
+[![CI](https://github.com/AmulyaPriya2004/tangnano-rv-soc/actions/workflows/ci.yml/badge.svg)](https://github.com/AmulyaPriya2004/tangnano-rv-soc/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## What this is
+A small RISC-V system-on-chip for the Sipeed Tang Nano 20K (Gowin GW2AR-18 FPGA). It runs a
+5-stage pipelined RV32I core, 8 KB of block RAM, a UART and the on-board LEDs. One C firmware runs
+both in a cocotb simulation and on the board, and both outputs are checked against the same
+expected text.
 
-A small system-on-chip for the Sipeed Tang Nano 20K (Gowin GW2AR-18 FPGA, 27 MHz clock):
+![SoC overview](docs/images/soc_overview.svg)
 
-```
-              +-----------------------------+
-   clk27 ---->|  riscv_core (5-stage RV32I) |
-              |  imem port      dmem port   |
-              +-----+---------------+-------+
-                    |               |
-                    v               v
-              +-----------+   address decode
-              | 8 KB RAM  |<--  0x0xxx_xxxx  RAM (port B)
-              | port A/B  |     0x1xxx_xxxx  UART TX --> uart_tx pin --> BL616 USB-serial --> PC
-              +-----------+     0x2xxx_xxxx  GPIO    --> led_n[5:0]
-```
+## Features
 
-- The CPU is the 5-stage pipelined core from `../riscv-5stage-pipeline`, unchanged.
-- The firmware (`firmware/main.c`) prints `BOOT OK`, `CNT 0` to `CNT 7` and `DONE`, and shows the count on the LEDs.
-- The same expected text (`host/expect.py`) is checked twice: by the cocotb test, which decodes the
-  UART pin in simulation, and by `host/check_uart.py`, which reads the real serial port.
+- **Core:** 5-stage in-order RV32I pipeline with forwarding and hazard detection, from
+  [riscv-5stage-pipeline](https://github.com/AmulyaPriya2004/riscv-5stage-pipeline), used unchanged
+- **Memory:** 8 KB dual-port block RAM (fetch and data port), loaded from the firmware at configuration
+- **Peripherals:** UART TX (115200 baud, 8N1) to the board's USB-serial bridge, 6 LEDs
+- **Bus adapter:** the core's request / ready handshake on synchronous block RAM, one wait state per access
+- **Verification:** cocotb test that decodes the UART pin, plus a check that it catches 6 deliberately broken designs
+- **Open-source FPGA flow:** Yosys, nextpnr-himbaechel and gowin_pack; one `make` target per step
+- **CI:** firmware, lint, simulation, broken-design check and bitstream on every push
 
-## The core
+## Results
 
-`rtl/rv32i_core.sv` is generated from the core repo by `tools/import_core.sh`. The script
-concatenates the core's RTL files in the order of its `rtl/files.f` and leaves out its simulation
-memories and top (`instr_mem.sv`, `data_mem.sv`, `riscv_top.sv`). Do not edit the generated file;
-change the core in its own repo and run the script again:
+| | |
+|---|---|
+| FPGA | GW2AR-LV18QN88C8/I7 (Tang Nano 20K) |
+| Clock | 27 MHz, timing met with 64.7 MHz maximum after routing |
+| LUT4 | 6111 / 20736 (29 %) |
+| Flip-flops | 1636 / 15552 (10 %) |
+| Block RAM | 8 / 46 (17 %) |
+| Firmware size | 247 bytes |
+| Simulation | PASS, 6 / 6 broken designs caught |
+| Lint | `verilator --lint-only -Wall` clean |
+
+## Quick start
 
 ```sh
-tools/import_core.sh ../riscv-5stage-pipeline
+git clone https://github.com/AmulyaPriya2004/tangnano-rv-soc.git
+cd tangnano-rv-soc
+make setup          # Python environment: cocotb, pyserial, Yosys, nextpnr
+make all            # firmware + lint + simulation
+make bitstream      # impl/soc_top.fs
+make check          # terminal 1: wait for the board's UART output
+make program        # terminal 2: load the bitstream
 ```
 
-Core ports (top module `riscv_core`):
+Tool installation is in [docs/getting_started.md](docs/getting_started.md), the full board
+procedure in [docs/board_guide.md](docs/board_guide.md).
 
-| Port | Dir | Width | Meaning |
-|---|---|---|---|
-| clk | in | 1 | clock |
-| rst | in | 1 | active-high reset |
-| imem_req | out | 1 | fetch request |
-| imem_addr | out | 32 | instruction fetch address |
-| imem_rdata | in | 32 | instruction, valid when imem_ready is high |
-| imem_ready | in | 1 | fetch done in this cycle |
-| dmem_req | out | 1 | data request |
-| dmem_we | out | 1 | 1 = store |
-| dmem_be | out | 4 | byte enables |
-| dmem_addr | out | 32 | data address |
-| dmem_wdata | out | 32 | store data, already on the right byte lanes |
-| dmem_rdata | in | 32 | load data, valid when dmem_ready is high |
-| dmem_ready | in | 1 | access done in this cycle; a store is written at the end of this cycle |
-| retire | out | 1 | one pulse per finished instruction (not used here) |
+Expected output, in simulation and on the board:
 
-The core holds the request until `ready`, and freezes its pipeline while it waits. Block RAM has a
-synchronous read, so `soc_top.sv` answers every access with one wait state: in the first cycle of a
-request the RAM (or peripheral) output is registered, in the second cycle `ready` is high. The core's
-own regression runs every program with 1/1 wait states, so this timing is covered there too.
+```
+BOOT OK
+CNT 0
+...
+CNT 7
+DONE
+PASS
+```
+
+## Make targets
+
+| Command | What it does |
+|---|---|
+| `make setup` | create `.venv` and install the Python tools |
+| `make firmware` | build `firmware/firmware.hex` |
+| `make sim` | cocotb simulation of the whole SoC |
+| `make mutants` | check that the simulation test fails on 6 broken designs |
+| `make lint` | Verilator lint |
+| `make bitstream` | synthesis, place and route, bitstream (`impl/soc_top.fs`) |
+| `make program` | load the bitstream into the FPGA (SRAM) |
+| `make flash` | write the bitstream to the on-board flash |
+| `make check` | read the UART and compare with the expected text (`PORT=/dev/ttyUSB1`) |
+| `make core` | re-import the core from `../riscv-5stage-pipeline` |
+| `make diagrams` | redraw `docs/images/*.svg` |
+| `make clean` | remove build outputs |
 
 ## Memory map
 
@@ -68,85 +86,36 @@ own regression runs every program with 1/1 wait states, so this timing is covere
 | 0x1000_0004 | word | r | UART status, bit 0 = busy |
 | 0x2000_0000 | word | r/w | GPIO output, bits 5:0 drive the six LEDs (active low on the board) |
 
-UART: 8N1, 115200 baud, `DIV = 234` clocks per bit at 27 MHz (`rtl/soc_top.sv` and `sim/test_soc.py` must agree).
+## Documentation
 
-## Files
-
-| Path | What it is |
+| Page | Contents |
 |---|---|
-| `rtl/soc_top.sv` | SoC top: core, RAM, wait-state logic, address decode, UART, GPIO |
-| `rtl/uart_tx.sv` | 8N1 UART transmitter |
-| `rtl/rv32i_core.sv` | the core, generated by `tools/import_core.sh` |
-| `firmware/` | `start.S` (stack, call main), `main.c`, `link.ld` (8 KB at 0), Makefile |
-| `sim/` | cocotb test and Makefile (Icarus Verilog) |
-| `host/expect.py` | expected output, shared by simulation and hardware check |
-| `host/check_uart.py` | reads the board's serial port and prints PASS / FAIL |
-| `constraints/tangnano20k.cst` | pin constraints |
-| `scripts/build_oss.sh` | open-source build: Yosys, nextpnr-himbaechel, gowin_pack (tested) |
-| `scripts/build_gowin.tcl` | Gowin IDE build with `gw_sh` (not tested, no Gowin IDE here) |
-| `tools/bin2hex.py` | binary to `$readmemh` hex, padded to the RAM size |
+| [Getting started](docs/getting_started.md) | tools, installation, first simulation, importing the core |
+| [Board guide](docs/board_guide.md) | building, programming and checking the Tang Nano 20K, troubleshooting |
+| [Architecture](docs/architecture.md) | blocks, memory map, core interface, wait-state timing, resources |
+| [Verification](docs/verification.md) | simulation test, broken-design check, lint, CI |
+| [Firmware](docs/firmware.md) | writing programs, peripherals from C, limits |
 
-## Setup
-
-- RISC-V GCC with the rv32i/ilp32 multilib. The firmware Makefile uses `riscv32-unknown-elf-` if it
-  exists, else `riscv64-unknown-elf-` (tested with riscv64-unknown-elf-gcc 14.2.0).
-- Icarus Verilog (tested with 12.0).
-- Python packages: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`
-  (cocotb, pyserial, and the YoWASP Yosys build). For place and route also
-  `.venv/bin/pip install yowasp-nextpnr-himbaechel-gowin apycula`. `sim/Makefile` and
-  `scripts/build_oss.sh` use `.venv` automatically.
-- For programming: `openFPGALoader` or the Gowin Programmer.
-
-## Steps
-
-1. Import the core: `tools/import_core.sh`. Run the core's own regression first (`make regress` in the core repo).
-2. Verify every pin in `constraints/tangnano20k.cst` against the Sipeed Tang Nano 20K schematic (see "Not verified" below).
-3. Build the firmware: `make -C firmware` (writes `firmware/firmware.hex`).
-4. Simulate: `make -C sim` (copies `firmware.hex` into `sim/` itself).
-5. Build the bitstream: `scripts/build_oss.sh` (writes `impl/soc_top.fs`).
-   With the Gowin IDE instead: `cp firmware/firmware.hex . && gw_sh scripts/build_gowin.tcl`, and check
-   that it finds `firmware.hex` (the `$readmemh` path is relative to the project directory; [verify] for your IDE version).
-6. Program the board: `openFPGALoader -b tangnano20k impl/soc_top.fs` (SRAM, lost at power-off), or `scripts/build_oss.sh prog`.
-7. Host check: `python3 host/check_uart.py /dev/ttyUSB1` (find the port with `ls /dev/ttyUSB*`).
-   The design has no reset button input, so the banner is printed once, right after configuration:
-   start the script first, then program the board.
-
-## Expected result
-
-Simulation and hardware both print:
+## Repository layout
 
 ```
-BOOT OK
-CNT 0 ... CNT 7
-DONE
+rtl/            soc_top.sv, uart_tx.sv, rv32i_core.sv (the core, generated by tools/import_core.sh)
+firmware/       start.S, main.c, link.ld, Makefile
+sim/            cocotb test and Makefile (Icarus Verilog)
+host/           expect.py (expected output), check_uart.py (hardware check)
+constraints/    tangnano20k.cst (pins)
+scripts/        build_oss.sh (open-source flow), build_gowin.tcl (Gowin IDE), check_mutants.sh
+tools/          import_core.sh, bin2hex.py
+docs/           documentation, diagrams/ draws images/*.svg
 ```
-
-`host/check_uart.py` prints PASS. The simulation test asserts the same thing.
-
-## Status (2026-12-11)
-
-What was run, and the result:
-
-| Check | Command | Result |
-|---|---|---|
-| Core regression | `make regress` in `riscv-5stage-pipeline` | pass: lint, unit tests, 408/408 programs, reset tests, negative tests |
-| Core import | diff of `rtl/rv32i_core.sv` against the core sources | identical apart from added header and separator comments |
-| Firmware | `make -C firmware` | 247 bytes, only RV32I base instructions |
-| Simulation | `make -C sim` | PASS: the UART pin decodes to the expected text, one UART store per character, LEDs show 7 (active low) |
-| The test can fail | 6 deliberately broken copies (wrong text, bus never ready, wrong baud, no wait state, LED polarity, store sent twice) | all 6 fail with the expected message |
-| Lint | `verilator --lint-only -Wall` | no errors; 4 warnings, all harmless: unused `retire`, unused address bits (2), 16-bit vs 32-bit compare in `uart_tx.sv` |
-| Synthesis | `scripts/build_oss.sh` (Yosys `synth_gowin`) | 0 problems; RAM maps to 8 block RAMs |
-| Place and route | same script, nextpnr for GW2AR-LV18QN88C8/I7 | fits: 6210 LUT4 (29 %), 1636 FF (10 %), 8 BSRAM (17 %); timing 91.8 MHz after routing, needed 27 MHz |
-| Pin placement | routed netlist against the Apycula chip database | clk27 on pin 4, uart_tx on pin 69, led_n on pins 15-20, as in the .cst |
-| Bitstream | `gowin_pack` | `impl/soc_top.fs` written |
-
-The "store sent twice" case at first passed the test, because `uart_tx` ignores `valid` while busy,
-so the extra write never shows on the pin. The test now also counts UART writes inside the SoC.
 
 ## Not verified
 
-- **Pins.** Not checked against the schematic. Clock (4) and UART TX (69) match the Tang Nano setup in
+- **Pins:** not checked against the schematic. Clock (4) and UART TX (69) match the Tang Nano setup in
   `lnf-2026-core` (`synth/tangnano.cst`). The LED pins (15-20) and their active-low polarity are from memory.
-- **Gowin IDE flow.** `scripts/build_gowin.tcl` was not run (no `gw_sh` here). The device string
-  matches the part number used with nextpnr, but the `set_device` syntax is unverified for your IDE version.
-- **cocotb 1.x.** Tested with cocotb 2.1.0 only; the test picks `units=` or `unit=` for the clock automatically.
+- **Gowin IDE flow:** `scripts/build_gowin.tcl` is not tested; the open-source flow is the tested one.
+- **cocotb 1.x:** tested with cocotb 2.1.0; the test supports both clock argument names.
+
+## License
+
+[MIT](LICENSE)

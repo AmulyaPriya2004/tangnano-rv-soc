@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  simulate:
+    name: Firmware, lint, simulation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-riscv64-unknown-elf iverilog verilator
+          python3 -m venv .venv
+          .venv/bin/pip install cocotb
+
+      - name: Build firmware
+        run: make firmware
+
+      - name: Lint
+        run: make lint
+
+      - name: Simulate
+        run: make sim
+
+      - name: Check that the test catches broken designs
+        run: make mutants
+
+  bitstream:
+    name: Bitstream (Yosys + nextpnr)
+    runs-on: ubuntu-24.04
+    needs: simulate
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-riscv64-unknown-elf
+          python3 -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+
+      - name: Build bitstream
+        run: make bitstream
+
+      - name: Timing must pass at 27 MHz
+        run: |
+          grep -E "Max frequency" impl/pnr.log | tail -1
+          grep -E "Max frequency" impl/pnr.log | tail -1 | grep -q "PASS at 27.00 MHz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soc_top-bitstream
+          path: |
+            impl/soc_top.fs
+            impl/pnr.log
+            impl/synth_stat.txt

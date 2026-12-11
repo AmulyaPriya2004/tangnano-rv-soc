@@ -1,4 +1,7 @@
+# simulation and hardware check
 cocotb>=1.8
 pyserial
-# optional, only for the Yosys synthesis check
+# open-source FPGA flow (make bitstream)
 yowasp-yosys
+yowasp-nextpnr-himbaechel-gowin
+apycula

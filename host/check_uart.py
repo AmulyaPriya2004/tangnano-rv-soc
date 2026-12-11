@@ -11,7 +11,7 @@ timeout = float(sys.argv[2]) if len(sys.argv) > 2 else 5.0
 
 buf = b""
 with serial.Serial(port, 115200, timeout=0.2) as ser:
-    print("If the banner was already printed, press reset on the board now.")
+    print(f"Listening on {port} for {timeout:g} s: program the board now (make program).")
     end = time.time() + timeout
     while time.time() < end and b"DONE" not in buf:
         buf += ser.read(256)
