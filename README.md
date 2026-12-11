@@ -30,7 +30,7 @@ draws it on the screen, and the simulation checks both, down to every pixel of t
 | | |
 |---|---|
 | FPGA | GW2AR-LV18QN88C8/I7 (Tang Nano 20K) |
-| Clock | 27 MHz, timing met with 82.7 MHz maximum after routing |
+| Clock | 27 MHz, timing met; maximum after routing 57–92 MHz depending on the build |
 | LUT4 | 6230 / 20736 (30 %) |
 | Flip-flops | 1735 / 15552 (11 %) |
 | Block RAM | 8 / 46 (17 %) |

@@ -167,8 +167,8 @@ From `make bitstream` (Yosys + nextpnr, GW2AR-LV18QN88C8/I7):
 | block RAM | 8 | 46 | 17 % |
 | ALU | 338 | 15552 | 2 % |
 
-Timing after routing: 82.65 MHz maximum, 27 MHz needed. The maximum changes from build to build
-because placement changes (between 64 and 92 MHz in the builds so far); CI checks that every build
-meets 27 MHz.
+Timing after routing: 27 MHz needed. The maximum changes from build to build because placement
+changes: between 57 and 92 MHz in the builds so far (82.65 MHz for the numbers in the table above).
+CI checks that every build meets 27 MHz.
 
 Most of the logic and flip-flops are in the core; its register file is built from flip-flops because it is reset to zero.

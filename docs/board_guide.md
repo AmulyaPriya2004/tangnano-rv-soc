@@ -87,6 +87,8 @@ Info:                BSRAM:       8/     46    17%
 wrote impl/soc_top.fs
 ```
 
+The MHz number changes between builds (57 to 92 MHz so far). What matters is `PASS at 27.00 MHz`.
+
 The firmware is part of the bitstream (it is the initial content of the block RAM), so after every
 firmware change run `make bitstream` again.
 
