@@ -19,6 +19,11 @@ firmware.elf: $(SRC) soc.h lcd.h font.h link.ld
 hello.elf: start.S hello.c soc.h link.ld
 	$(CC) $(CFLAGS) $(LDFLAGS) start.S hello.c -o $@
 
+# any other program, firmware/NAME.c, with the screen driver and multiply / divide:
+#   make NAME.bin, or from the top: make load PROG=NAME
+%.elf: start.S %.c lcd.c font.c muldiv.c soc.h lcd.h font.h link.ld
+	$(CC) $(CFLAGS) $(LDFLAGS) start.S $*.c lcd.c font.c muldiv.c -o $@
+
 %.bin: %.elf
 	$(CROSS)objcopy -O binary $< $@
 	$(CROSS)size $<

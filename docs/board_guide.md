@@ -216,5 +216,5 @@ device name in `scripts/build_gowin.tcl` for your IDE version, and that the IDE 
 | board not found, or UART garbled at 4x the baud rate | old BL616 debugger firmware (Sipeed FAQ) | connect without a USB hub, try another cable, update the debugger firmware ([Sipeed guide](https://wiki.sipeed.com/hardware/en/tang/common-doc/update_debugger.html)) |
 | `make bitstream` fails in nextpnr | see `impl/pnr.log` | the last lines name the problem (often a pin name that does not match the .cst) |
 | works in simulation, not on the board | old bitstream | run `make bitstream` again after every firmware or RTL change |
-| `make load`: no LOAD from the board | a bitstream without the bootloader, wrong port, or `make check` still has the port open | `make bitstream` and `make flash`, check `PORT`, close other serial programs |
+| `make load`: no LOAD from the board | a bitstream without the bootloader, wrong port, or another program reading the port (`load.py` already tries 3 times) | `make bitstream` and `make flash`, check `PORT`, close other serial programs, run `make load` again |
 | `make load`: the board answered ERR | bytes lost or changed on the way | run it again; if it repeats, try another USB cable or port |

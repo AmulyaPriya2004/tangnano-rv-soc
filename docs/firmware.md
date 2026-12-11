@@ -118,8 +118,9 @@ Checked in two ways:
 4. On the board: `make load PROG=firmware` sends it over the UART (the bootloader bitstream must
    be on the board), or `make bitstream` and `make program` put it into the bitstream; see below.
 
-A new program in its own file, for example `firmware/blink.c`: add a rule like the one for
-`hello.elf` in `firmware/Makefile`, then `make load PROG=blink`.
+A new program in its own file, for example `firmware/blink.c`, needs no Makefile change: any
+`firmware/NAME.c` is linked with `start.S`, `lcd.c`, `font.c` and `muldiv.c`, so
+`make load PROG=blink` compiles and loads it.
 
 ## How the program gets into the FPGA
 

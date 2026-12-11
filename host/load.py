@@ -21,6 +21,7 @@ from expect import check
 
 BOOT_MAGIC = bytes([0xB0, 0x07, 0x10, 0xAD])   # BOOT_MAGIC in rtl/soc_top.sv
 RAM_SIZE = 8192
+TRIES = 3                                       # magic attempts before giving up
 BAUD = 115200
 
 
@@ -49,12 +50,24 @@ def main():
         sys.exit(f"{args.binary}: {len(image)} bytes, must be 1 to {RAM_SIZE}")
 
     with serial.Serial(args.port, BAUD, timeout=0.05) as ser:
-        ser.reset_input_buffer()
-        ser.write(BOOT_MAGIC)
-        word, buf = wait_for(ser, b"", [b"LOAD\r\n"], 2.0)
+        word = None
+        for attempt in range(TRIES):
+            # First let the line settle after opening the port: a glitch right before
+            # the magic can make the receiver misread the four bytes. After a failed
+            # try, wait longer than the boot ROM's 1 s timeout, so a load that did
+            # start has ended (ERR) before the next magic.
+            if attempt:
+                print("no LOAD from the board, trying again")
+            time.sleep(1.2 if attempt else 0.1)
+            ser.reset_input_buffer()
+            ser.write(BOOT_MAGIC)
+            word, buf = wait_for(ser, b"", [b"LOAD\r\n"], 1.0)
+            if word:
+                break
         if word is None:
             sys.exit("no LOAD from the board: is the bootloader bitstream on it "
-                     "(make bitstream, make flash) and is this the right port?")
+                     "(make bitstream, make flash), is this the right port, and is no other "
+                     "program (make check, screen) reading it?")
         buf = buf[buf.index(word) + len(word):]
 
         ser.write(struct.pack("<I", len(image)) + image + struct.pack("<I", zlib.crc32(image)))

@@ -85,7 +85,8 @@ check:
 	$(PYTHON) host/check_uart.py $(PORT) $(TIMEOUT)
 
 # needs the bootloader bitstream on the board once (make bitstream, then make flash)
-load: firmware
+load:
+	$(MAKE) -C firmware $(PROG).bin
 	$(PYTHON) host/load.py $(PORT) firmware/$(PROG).bin
 
 load-check: firmware

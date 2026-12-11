@@ -96,8 +96,9 @@ Not supported, and what that means for a C program:
 
 ## Running your own C program
 
-1. Write the program in `firmware/main.c` (or add `.c` files to `SRC` in `firmware/Makefile`). The
-   registers are in `firmware/soc.h`, the screen functions in `firmware/lcd.h`:
+1. Write the program in a new file, for example `firmware/myprog.c`. It is built automatically with
+   the screen driver and multiply / divide (`make load PROG=myprog`). The registers are in
+   `firmware/soc.h`, the screen functions in `firmware/lcd.h`:
 
    ```c
    #include <stdint.h>
@@ -136,8 +137,9 @@ Not supported, and what that means for a C program:
    After that, for every new program:
 
    ```sh
-   make load PROG=firmware    # compile, send firmware/firmware.bin, show its output
-   make load                  # the same with firmware/hello.bin, a small example
+   make load PROG=myprog      # compile firmware/myprog.c, send it, show its output
+   make load PROG=firmware    # the main program (firmware/main.c)
+   make load                  # firmware/hello.c, a small example
    ```
 
    `host/load.py` resets the core into the boot ROM, sends the program, and prints what the program
